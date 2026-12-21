@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Filamento · Fiestas</title>
+<link rel="icon" href="img/cursor.png">
+<style>
+  @font-face { font-family: "Chakra Petch"; font-weight: 400; font-display: block; src: url(fonts/chakra-petch-400-latin.woff2) format("woff2"); }
+  @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: block; src: url(fonts/chakra-petch-600-latin.woff2) format("woff2"); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #04060a; overflow: hidden; }
+  body { font-family: "Chakra Petch", system-ui, sans-serif; color: #eef0e6; cursor: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  /* el cursor es el logo de Filamento, con brillo */
+  #cursor { position: fixed; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; pointer-events: none; z-index: 10;
+    background: url(img/cursor.png) center / contain no-repeat;
+    filter: drop-shadow(0 0 6px rgba(255,255,255,.9)) drop-shadow(0 0 18px rgba(190,220,255,.6));
+    transition: width .25s, height .25s, margin .25s, opacity .3s; opacity: 0; }
+  #cursor.visible { opacity: 1; }
+  #cursor.apretado, #cursor.sobre { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  #cursor.sobre { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 20px rgba(255,200,110,.9)); }
+  @media (hover: none) { #cursor { display: none; } }
+
+  .marca { position: fixed; top: 26px; left: 28px; height: 18px; opacity: .85; pointer-events: none; z-index: 5; }
+
+  /* panel de controles del árbol: fijo a la izquierda, siempre a la vista */
+  .controles { position: fixed; left: 20px; top: 70px; bottom: 20px; width: 236px; z-index: 5; overflow-y: auto; scrollbar-width: none;
+    padding: 14px 16px 12px; border-radius: 14px; border: 1px solid rgba(238,240,230,.16); background: rgba(4,6,10,.42); backdrop-filter: blur(10px);
+    font-size: 12px; letter-spacing: .04em; }
+  .controles::-webkit-scrollbar { display: none; }
+  .controles h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: #e6bd62; }
+  .controles h3:first-child { margin-top: 0; }
+  .controles .fila { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; margin: 0 0 8px; cursor: none; }
+  .controles output { font-variant-numeric: tabular-nums; opacity: .55; font-size: 11px; }
+  .controles input[type=range] { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; height: 18px; cursor: none; -webkit-appearance: none; appearance: none; background: transparent; }
+  .controles input[type=range]::-webkit-slider-runnable-track { height: 2px; background: rgba(238,240,230,.28); border-radius: 2px; }
+  .controles input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: #eef0e6; box-shadow: 0 0 10px rgba(255,210,130,.6); }
+  .controles input[type=range]::-moz-range-track { height: 2px; background: rgba(238,240,230,.28); }
+  .controles input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #eef0e6; }
+  .controles input[type=color] { grid-column: 2; grid-row: 1; width: 34px; height: 20px; padding: 0; border: 1px solid rgba(238,240,230,.4); border-radius: 4px; background: none; cursor: none; }
+  .controles .botones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .controles .botones:not(.estetica) button:nth-child(3) { flex-basis: 100%; }
+  .controles .botones button { flex: 1; cursor: none; padding: 8px 0; border-radius: 999px; border: 1px solid rgba(238,240,230,.35); background: transparent; color: inherit;
+    font: 400 11px "Chakra Petch", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+  .controles .botones button:hover { background: rgba(238,240,230,.12); }
+  .controles .botones.estetica { margin: 0 0 4px; }
+  .controles .botones button.activa { background: rgba(238,240,230,.16); border-color: rgba(238,240,230,.8); }
+  .controles .nota { margin: 10px 0 0; font-size: 10px; opacity: .4; letter-spacing: .08em; }
+  body.sin-panel .controles { display: none; }
+  @media (max-width: 700px) {
+    .controles { top: auto; left: 10px; right: 10px; bottom: 120px; width: auto; max-height: 34vh; }
+  }
+
+  #carga { position: fixed; inset: 0; display: grid; place-items: center; font-size: 12px; letter-spacing: .3em; opacity: .5; transition: opacity .8s; pointer-events: none; z-index: 6; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<img class="marca" src="img/filamento-palabra.png" alt="Filamento">
+<div id="carga">CARGANDO</div>
+
+<div id="cursor"></div>
+<script type="module" src="navidad.js"></script>
+</body>
+</html>
