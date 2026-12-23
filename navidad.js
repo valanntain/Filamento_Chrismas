@@ -14,9 +14,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const movil = matchMedia('(hover: none)').matches || innerWidth < 700;
 
 // ---------- controles (el panel de la izquierda los cambia en vivo) ----------
-const DEFECTO = { tamano: 1.6, separacion: 0.54, giroDados: 3.76, radio: 1.65, fuerza: 1.19, calor: 0.55, colorCalor: '#5cff85', rebote: 1,
-  giroArbol: 2.07, estrella: 0.59, lucecitas: 0, brillitos: 0.64, zoom: 1.11, altura: -0.23, transparencia: 0.34, estetica: 'filamento', iridiscencia: 1, destellos: 0, colorBorde: 1, anchoBorde: 0.2, tornasol: 0.51, resplandor: 0.62, alcance: 0, reflejos: 1 };
-const CALOR_DE = { clasica: '#ff7a1f', filamento: '#5cff85' };   // color del hover por defecto en cada estética
+const DEFECTO = { tamano: 1.6, separacion: 0.54, giroDados: 3.76, radio: 1.65, fuerza: 1.9, calor: 0.55, colorCalor: '#00ff7b', rebote: 1,
+  giroArbol: 2.07, estrella: 0.59, lucecitas: 0, brillitos: 0.64, zoom: 1.11, altura: -0.23, transparencia: 0.18, dibujos: 0.53, estetica: 'filamento', iridiscencia: 1, destellos: 0, colorBorde: 1, anchoBorde: 0.2, tornasol: 0.51, resplandor: 0.25, alcance: 0, reflejos: 1.02 };
+const CALOR_DE = { clasica: '#ff7a1f', filamento: '#00ff7b' };   // color del hover por defecto en cada estética
 const P = { ...DEFECTO, ...JSON.parse(localStorage.getItem('filamento-navidad') || '{}') };
 if (P.colorCalor === CALOR_DE[P.estetica === 'filamento' ? 'clasica' : 'filamento']) P.colorCalor = CALOR_DE[P.estetica];
 
@@ -32,10 +32,8 @@ const TAM_ESTRELLA = 0.46;   // escala del logo de la punta
 // ---------- colores ----------
 const C = (h) => new THREE.Color(h);
 const VERDES = ['#0d4a2a', '#145c34', '#1f7440', '#0a5a46', '#2c8a4e', '#6fa883', '#083a24'].map(C);
-// paleta de Filamento (manual de marca)
-const F = { lima: C('#a4f53a'), verde: C('#4ea12e'), petroleo: C('#0f4a40'), teal: C('#1e8478'), menta: C('#90f0d8'), cian: C('#78e6ff'), azul: C('#3339d9'),
-  amarillo: C('#ffd34a'), naranja: C('#ff7a3a'), coral: C('#ff5a6a'), rosa: C('#ff4fd8'), magenta: C('#e03cff') };
-const NEON = [F.rosa, F.magenta, F.amarillo, F.naranja, F.cian, F.lima, F.coral];
+// la estética de filamentolabs.com: verdes y mentas sobre casi negro, como el chip de vidrio con circuitos
+const CHIP = { menta: C('#4dd9c0'), verde: C('#2fe08a'), lima: C('#9cff6a'), agua: C('#7dffe0'), teal: C('#1aa88a'), petroleo: C('#0c5a4a'), hielo: C('#c8fff0') };
 const ROJO = C('#c41f2a'), BORDO = C('#7c0f1d'), ORO = C('#d6a23c'), AMARILLO = C('#f2c94c'), CREMA = C('#f2ead8'), MADERA = C('#4a2a14');
 
 // ---------- escena ----------
@@ -140,7 +138,7 @@ const uAtlas = { value: atlas() };
 // ---------- el material de los dados (el adorno de cada cara sale del atlas) ----------
 const uT = { value: 0 }, uLuces = { value: 0 };
 const uColorCalor = { value: new THREE.Color(P.colorCalor) }, uCalorF = { value: P.calor }, uLucecitas = { value: P.lucecitas }, uBrillitos = { value: P.brillitos };
-const uIris = { value: P.iridiscencia }, uBorde = { value: new THREE.Vector3(P.colorBorde, P.anchoBorde, P.tornasol) },
+const uDibujo = { value: P.dibujos }, uIris = { value: P.iridiscencia }, uBorde = { value: new THREE.Vector3(P.colorBorde, P.anchoBorde, P.tornasol) },
   uTrans = { value: P.transparencia }, uEstilo = { value: P.estetica === 'filamento' ? 1 : 0 };
 // plástico de dado: resina transparente y brillosa. Se ve lo que hay detrás (otros dados, sus adornos);
 // los adornos y los reflejos quedan opacos. Los dados se dibujan de atrás hacia adelante (ver "ordenar").
@@ -150,7 +148,7 @@ const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.14, metalness: 0, tran
   iridescence: 0, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 650] });
 mat.onBeforeCompile = (sh) => {
   sh.uniforms.uAtlas = uAtlas; sh.uniforms.uT = uT; sh.uniforms.uLuces = uLuces;
-  sh.uniforms.uColorCalor = uColorCalor; sh.uniforms.uCalorF = uCalorF; sh.uniforms.uLucecitas = uLucecitas; sh.uniforms.uTrans = uTrans; sh.uniforms.uEstilo = uEstilo; sh.uniforms.uIris = uIris; sh.uniforms.uBorde = uBorde;
+  sh.uniforms.uColorCalor = uColorCalor; sh.uniforms.uCalorF = uCalorF; sh.uniforms.uLucecitas = uLucecitas; sh.uniforms.uTrans = uTrans; sh.uniforms.uEstilo = uEstilo; sh.uniforms.uIris = uIris; sh.uniforms.uDibujo = uDibujo; sh.uniforms.uBorde = uBorde;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>
       attribute float cara; attribute vec3 aCuerpo; attribute vec3 aGlifo; attribute vec2 aMetal; attribute vec4 aDatos; attribute float aCalor; attribute float aTrans; varying float vTrans;
@@ -164,13 +162,16 @@ mat.onBeforeCompile = (sh) => {
       vLuz = aDatos.z * tit * clamp(uLuces * 2.4 - (1. - aDatos.y) * 1.4, 0., 1.);`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform sampler2D uAtlas; uniform vec3 uColorCalor; uniform float uCalorF; uniform float uLucecitas; uniform float uTrans; uniform float uEstilo; uniform float uIris; uniform vec3 uBorde; varying float vTrans; varying vec3 vPosObj;
+      uniform sampler2D uAtlas; uniform float uDibujo; uniform vec3 uColorCalor; uniform float uCalorF; uniform float uLucecitas; uniform float uTrans; uniform float uEstilo; uniform float uIris; uniform vec3 uBorde; varying float vTrans; varying vec3 vPosObj;
       varying vec3 vCuerpo; varying vec3 vGlifo; varying vec2 vMetal; varying vec2 vCaraUv; varying float vIcono; varying float vCalor; varying float vLuz;
       float mGlifo;`)
     .replace('#include <map_fragment>', `#include <map_fragment>
       vec2 celda = vec2(mod(vIcono, 4.), floor(vIcono / 4. + 0.01));
-      vec2 uvA = vec2((celda.x + vCaraUv.x) / 4., 1. - (celda.y + 1. - vCaraUv.y) / 4.);
-      mGlifo = texture2D(uAtlas, uvA).a;
+      // uDibujo: tamaño del dibujo en la cara (1 = como viene; se agranda o achica desde el centro)
+      vec2 uvD = (vCaraUv - 0.5) / uDibujo + 0.5;
+      vec2 uvA = vec2((celda.x + uvD.x) / 4., 1. - (celda.y + 1. - uvD.y) / 4.);
+      float dentro = step(0., uvD.x) * step(uvD.x, 1.) * step(0., uvD.y) * step(uvD.y, 1.);
+      mGlifo = texture2D(uAtlas, uvA).a * dentro;
       // qué tan cerca está este punto de un borde del dado (dos coordenadas cerca de la cara = arista)
       vec3 ap = abs(vPosObj);
       float pMax = max(ap.x, max(ap.y, ap.z)), pMin = min(ap.x, min(ap.y, ap.z)), pMed = ap.x + ap.y + ap.z - pMax - pMin;
@@ -196,7 +197,9 @@ mat.onBeforeCompile = (sh) => {
       totalEmissiveRadiance += vCuerpo * 0.14 * (1. - uEstilo) * vTrans * uTrans * (1. - mGlifo);
       // estética Filamento: adornos de neón y bordes tornasolados, como un dado de cristal con la luz partida
       // Filamento: el color del dado aparece como reflejo tornasolado en bordes y cantos, corriéndose con el ángulo
-      vec3 iris = 0.5 + 0.5 * cos(6.2831 * (canto * 1.1 + pMed * 1.6 + vec3(0., .33, .67)));
+      // tornasol acotado a la gama del chip: menta → verde lima, con un toque violeta que aparece en algunos ángulos
+      float ph = 0.5 + 0.5 * cos(6.2831 * (canto * 1.1 + pMed * 1.6)), ph2 = 0.5 + 0.5 * cos(6.2831 * (canto * 0.7 - pMed * 1.3 + 0.4));
+      vec3 iris = mix(mix(vec3(0.05, 0.85, 0.62), vec3(0.42, 1.0, 0.22), ph), vec3(0.55, 0.45, 1.0), pow(ph2, 3.) * 0.4);
       vec3 tono = mix(vCuerpo, iris, uBorde.z);   // uBorde.z: cuánto tornasol se mezcla con el color de la paleta
       float reflejo = arista * (0.35 + 0.65 * canto) + pow(canto, 2.5) * 0.35;
       totalEmissiveRadiance += uEstilo * ((1. - mGlifo) * tono * reflejo * 0.95 * uBorde.x + glifoF * mGlifo * 0.05);   // uBorde.x: cantidad de color`)
@@ -240,9 +243,10 @@ function coloresFilamento(h, a, afuera) {
   const guirnalda = afuera && Math.cos(a - h * Math.PI * 2 * 2.6) > 0.9;   // la espiral, en rosa y magenta
   const p = Math.random();
   let cuerpo, glifo;
-  if (guirnalda) { cuerpo = p < 0.55 ? F.rosa : F.magenta; glifo = Math.random() < 0.5 ? F.amarillo : F.cian; }
-  else if (p < 0.64) { cuerpo = elegir([F.lima, F.verde, F.teal, F.menta, F.petroleo, F.verde, F.teal]); glifo = elegir(NEON); }
-  else { cuerpo = elegir([F.cian, F.azul, F.amarillo, F.naranja, F.coral, F.rosa, F.magenta]); glifo = elegir([F.lima, F.menta, F.cian, F.amarillo, F.rosa]); if (glifo === cuerpo) glifo = F.menta; }
+  // todo en la gama del chip: la espiral, en el verde más vivo, como los filamentos de luz
+  if (guirnalda) { cuerpo = p < 0.55 ? CHIP.lima : CHIP.agua; glifo = CHIP.hielo; }
+  else if (p < 0.7) { cuerpo = elegir([CHIP.menta, CHIP.verde, CHIP.teal, CHIP.petroleo, CHIP.menta, CHIP.teal]); glifo = elegir([CHIP.hielo, CHIP.agua, CHIP.menta, CHIP.lima]); }
+  else { cuerpo = elegir([CHIP.agua, CHIP.lima, CHIP.verde]); glifo = elegir([CHIP.hielo, CHIP.menta]); }
   // los de adentro, más tenues: así se lee la profundidad a través del cristal
   if (!afuera) { cuerpo = cuerpo.clone().multiplyScalar(0.5); glifo = glifo.clone().multiplyScalar(0.3); }
   return { cuerpo, glifo, metal: [0, 0], luz: afuera ? (Math.random() < 0.5 ? 1 : 0.4) : 0, trans: Math.random() < 0.8 ? 0.95 : 0.7 };
@@ -250,9 +254,9 @@ function coloresFilamento(h, a, afuera) {
 // pinta un dado según la estética elegida (también se usa para cambiarla en vivo)
 function colorear(d) {
   const fil = P.estetica === 'filamento';
-  if (d.tipo === 'tronco') Object.assign(d, fil ? { cuerpo: F.azul, glifo: F.cian, metal: [0, 0], luz: 0, trans: 0.8 } : { cuerpo: MADERA, glifo: ORO, metal: [0, 0.8], luz: 0, trans: 0 });
+  if (d.tipo === 'tronco') Object.assign(d, fil ? { cuerpo: CHIP.petroleo, glifo: CHIP.menta, metal: [0, 0], luz: 0, trans: 0.8 } : { cuerpo: MADERA, glifo: ORO, metal: [0, 0.8], luz: 0, trans: 0 });
   else if (d.tipo === 'regalo') {
-    const [cu, gl] = fil ? [[F.rosa, F.amarillo], [F.cian, F.magenta], [F.amarillo, F.rosa], [F.lima, F.azul], [F.magenta, F.cian]][d.gi] : [[ROJO, ORO], [ORO, ROJO], [CREMA, ROJO], [VERDES[2], ORO], [BORDO, CREMA]][d.gi];
+    const [cu, gl] = fil ? [[CHIP.lima, CHIP.hielo], [CHIP.menta, CHIP.lima], [CHIP.agua, CHIP.teal], [CHIP.verde, CHIP.hielo], [CHIP.teal, CHIP.agua]][d.gi] : [[ROJO, ORO], [ORO, ROJO], [CREMA, ROJO], [VERDES[2], ORO], [BORDO, CREMA]][d.gi];
     Object.assign(d, { cuerpo: cu, glifo: gl, metal: fil ? [0, 0] : [cu === ORO ? 0.8 : 0, gl === ORO ? 0.9 : 0], luz: 0.5, trans: fil ? 0.9 : cu === ORO ? 0 : 0.5 });
   } else Object.assign(d, (fil ? coloresFilamento : coloresClasica)(d.alto, d.ang, d.afuera));
 }
@@ -400,19 +404,20 @@ const destellos = Array.from({ length: movil ? 6 : 11 }, () => {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texDestello, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0 }));
   sp.userData = { dado: -1, ini: -10, dura: 1 }; scene.add(sp); return sp;
 });
-const COLORES_DESTELLO = [C('#ffffff'), C('#ffe3a6'), C('#bff6ff'), C('#ffc4f2')];
+const COLORES_DESTELLO = [C('#ffffff'), C('#ffe3a6'), C('#bff6ff'), C('#ffc4f2')], DESTELLO_CHIP = [C('#ffffff'), C('#c8fff0'), C('#9cffd0')];
 
 // aplica las luces y colores de la escena según la estética
 function aplicarEstetica() {
   const fil = P.estetica === 'filamento';
   uEstilo.value = fil ? 1 : 0;
-  hemi.color.set(fil ? '#9fd8ff' : '#a9bde6'); hemi.groundColor.set(fil ? '#120a1a' : '#1a1206');
-  clave.color.set(fil ? '#f2f6ff' : '#ffe4bd'); contra.color.set(fil ? '#e03cff' : '#7fa8ff'); contra.intensity = fil ? 1.1 : 0.5;
-  luzEstrella.color.set(fil ? '#c8fff0' : '#ffc970'); luzCalida.color.set(fil ? '#ff4fd8' : '#ff9a4a');
+  scene.background.set(fil ? '#050e0b' : '#030504');
+  hemi.color.set(fil ? '#a8ffe6' : '#a9bde6'); hemi.groundColor.set(fil ? '#03120d' : '#1a1206');
+  clave.color.set(fil ? '#f2fffa' : '#ffe4bd'); contra.color.set(fil ? '#4dd9c0' : '#7fa8ff'); contra.intensity = fil ? 1.1 : 0.5;
+  luzEstrella.color.set(fil ? '#c8fff0' : '#ffc970'); luzCalida.color.set(fil ? '#5cffb0' : '#ff9a4a');
   matE.color.set(fil ? '#e9fff8' : '#e8b955'); matE.metalness = fil ? 0.25 : 0.75; matE.roughness = fil ? 0.08 : 0.22;
   emisionE.set(fil ? '#bdfff0' : '#ffcf7a');
   halo.material.color.set(fil ? '#a8ffe8' : '#ffd08a');
-  piso.material.uniforms.uPisoA.value.set(fil ? '#06141a' : '#0d1710'); piso.material.uniforms.uPisoB.value.set(fil ? '#2a7d8a' : '#804c1f');
+  piso.material.uniforms.uPisoA.value.set(fil ? '#06141a' : '#0d1710'); piso.material.uniforms.uPisoB.value.set(fil ? '#1a8f6c' : '#804c1f');
   destellos.forEach((d) => { d.visible = fil; });
   mat.iridescence = fil ? P.iridiscencia : 0;
   mat.envMapIntensity = (fil ? 1.7 : 0.6) * P.reflejos; mat.roughness = fil ? 0.08 : 0.14; mat.clearcoat = fil ? 0.35 : 1;
@@ -763,7 +768,7 @@ function cuadro(now) {
   if (uEstilo.value > 0.5 && P.destellos > 0) for (const sp of destellos) {
     const u = sp.userData, k = (t - u.ini) / u.dura;
     if (k >= 1 || u.dado < 0) {
-      if (Math.random() < dt * 0.6) { u.dado = Math.floor(Math.random() * N); u.ini = t; u.dura = azar(0.6, 1.4); sp.material.color.copy(elegir(COLORES_DESTELLO)); }
+      if (Math.random() < dt * 0.6) { u.dado = Math.floor(Math.random() * N); u.ini = t; u.dura = azar(0.6, 1.4); sp.material.color.copy(elegir(P.estetica === 'filamento' ? DESTELLO_CHIP : COLORES_DESTELLO)); }
       else { sp.material.opacity = 0; continue; }
     }
     const i3 = u.dado * 3, kk = Math.max(0, (t - u.ini) / u.dura), b = Math.sin(Math.PI * Math.min(1, kk));
@@ -793,6 +798,7 @@ const GRUPOS = [
     ['separacion', 'Separación', 0, 1, 0.01],
     ['giroDados', 'Giros de los dados', 0, 4, 0.01],
     ['transparencia', 'Transparencia', 0, 1, 0.01],
+    ['dibujos', 'Tamaño de los dibujos', 0.4, 1.6, 0.01],
     ['iridiscencia', 'Iridiscencia (Filamento)', 0, 1, 0.01],
   ]],
   ['Bordes (Filamento)', [
@@ -823,7 +829,7 @@ const GRUPOS = [
   ]],
 ];
 function aplicar() {
-  uColorCalor.value.set(P.colorCalor); uCalorF.value = P.calor; uLucecitas.value = P.lucecitas; uTrans.value = P.transparencia;
+  uColorCalor.value.set(P.colorCalor); uCalorF.value = P.calor; uLucecitas.value = P.lucecitas; uTrans.value = P.transparencia; uDibujo.value = P.dibujos;
   const transp = P.transparencia > 0.01; if (mat.transparent !== transp) { mat.transparent = transp; mat.needsUpdate = true; } uBrillitos.value = P.brillitos;
   mat.iridescence = P.estetica === 'filamento' ? P.iridiscencia : 0; uIris.value = P.iridiscencia; uBorde.value.set(P.colorBorde, P.anchoBorde, P.tornasol);
   { const fil = P.estetica === 'filamento'; mat.envMapIntensity = (fil ? 1.7 : 0.6) * P.reflejos; mat.clearcoat = (fil ? 0.35 : 1) * Math.min(1, P.reflejos); mat.specularIntensity = Math.min(1, P.reflejos); }
