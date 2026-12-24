@@ -15,9 +15,9 @@ import * as sonar from './sonido.js?v=3';
 const movil = matchMedia('(hover: none)').matches || innerWidth < 700;
 
 // ---------- controles (el panel de la izquierda los cambia en vivo) ----------
-const DEFECTO = { tamano: 1.6, separacion: 0.54, giroDados: 3.76, radio: 1.65, fuerza: 1.9, calor: 0.55, colorCalor: '#00ff7b', rebote: 1,
-  giroArbol: 2.07, estrella: 0.59, lucecitas: 0, brillitos: 0.64, zoom: 1.11, altura: -0.23, transparencia: 0.18, dibujos: 0.53, estetica: 'filamento', iridiscencia: 1, destellos: 0, colorBorde: 1, anchoBorde: 0.2, tornasol: 0.51, resplandor: 0.25, alcance: 0, reflejos: 1.02 };
-const CALOR_DE = { clasica: '#ff7a1f', filamento: '#00ff7b' };   // color del hover por defecto en cada estética
+const DEFECTO = { tamano: 1.6, separacion: 0.54, giroDados: 4, radio: 1.65, fuerza: 1.9, calor: 0.55, colorCalor: '#a8ffe2', rebote: 1,
+  giroArbol: 2.47, estrella: 1.16, lucecitas: 0.73, brillitos: 1.12, zoom: 1.11, altura: -0.23, transparencia: 0.18, dibujos: 0.53, estetica: 'filamento', iridiscencia: 1, destellos: 0, colorBorde: 1, anchoBorde: 0.2, tornasol: 0.51, resplandor: 0.25, alcance: 0, reflejos: 1.02 };
+const CALOR_DE = { clasica: '#ff7a1f', filamento: '#a8ffe2' };   // color del hover por defecto en cada estética
 const P = { ...DEFECTO, ...JSON.parse(localStorage.getItem('filamento-navidad') || '{}') };
 if (P.colorCalor === CALOR_DE[P.estetica === 'filamento' ? 'clasica' : 'filamento']) P.colorCalor = CALOR_DE[P.estetica];
 
