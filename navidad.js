@@ -10,6 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as sonar from './sonido.js?v=3';
 
 const movil = matchMedia('(hover: none)').matches || innerWidth < 700;
 
@@ -262,6 +263,7 @@ function colorear(d) {
 }
 
 let dados = [], N = 0, lado = LADO, arbol = null, aCalor;
+let ultimoSon = new Float32Array(0);   // cuándo sonó cada dado por última vez
 let src = null;
 function volcarColores() {
   dados.forEach((d, i) => {
@@ -303,6 +305,8 @@ function construir() {
   const geo = geoBase.clone();
   const aCuerpo = new Float32Array(N * 3), aGlifo = new Float32Array(N * 3), aMetal = new Float32Array(N * 2), aDatos = new Float32Array(N * 4);
   aCalor = new Float32Array(N);
+  dados.forEach((d, i) => { d.voz = sonar.voz(i + 1, d.tipo === 'regalo'); });
+  ultimoSon = new Float32Array(N).fill(-1);
   const aTrans = new Float32Array(N);
   src = { aCuerpo, aGlifo, aMetal, aDatos, aTrans };
   dados.forEach((d, i) => aDatos.set([Math.random(), d.alto, d.luz, d.fijo], i * 4));
@@ -491,7 +495,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 addEventListener('pointerup', () => {
   cursorEl.classList.remove('apretado');
-  if (arrastre && !arrastre.movido ) { if (arrastre.sobreE) { if (matchMedia('(hover: none)').matches) alternar(); } else sacudon = 1; }
+  if (arrastre && !arrastre.movido ) { if (arrastre.sobreE) { if (matchMedia('(hover: none)').matches) alternar(); } else { sacudon = 1; sonar.sacudida(); } }
   arrastre = null;
   if (matchMedia('(hover: none)').matches) mouse.hay = false;
 });
@@ -506,7 +510,7 @@ addEventListener('keydown', (e) => { if ([' ', 'Enter'].includes(e.key)) { e.pre
 // ---------- prender y apagar la estrella ----------
 let prendida = false, tCambio = -10, luces = 0;
 function alternar() {
-  prendida = !prendida; tCambio = reloj;
+  prendida = !prendida; tCambio = reloj; sonar.estrella(prendida);
 }
 
 // ---------- posprocesado ----------
@@ -527,6 +531,9 @@ const Y = new THREE.Vector3(0, 1, 0), EJES = [new THREE.Vector3(1, 0, 0), new TH
 const DURA = 0.42;   // lo que tarda un giro de 90°
 const vuelta = (u) => { const c = 1.9; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };   // arranca rápido, se pasa un poquito y vuelve
 let antes = performance.now(), giroArbol = 0, prendioSola = false, tArmado = 0;
+const golpe = { lista: [] };
+const panDe = (x, y, z) => THREE.MathUtils.clamp((x * derecha.x + y * derecha.y + z * derecha.z) / 3.2, -1, 1);   // a qué lado de la pantalla está
+function sonarDado(i, f, t) { if (t - ultimoSon[i] < 0.07) return; ultimoSon[i] = t; sonar.choque(f, dados[i].voz, panDe(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); }
 let pos = new Float32Array(0), restW = new Float32Array(0), radio = new Float32Array(0), quieto = new Uint8Array(0);
 const celdas = new Map();
 const eOff = new THREE.Vector3(), eVel = new THREE.Vector3(), eAng = new THREE.Vector3(), eRot = new THREE.Quaternion(), qId = new THREE.Quaternion(), eBal = new THREE.Euler();
@@ -593,7 +600,10 @@ function cuadro(now) {
           vy += (derecha.y * nx + arriba.y * ny) * f;
           vz += (derecha.z * nx + arriba.z * ny) * f + (rz / hl) * f * 0.45 + alFrente.z * f * 0.15;
           vang[i].x += -ny * f * 9 + (Math.random() - 0.5) * f * 4; vang[i].y += nx * f * 9; vang[i].z += (Math.random() - 0.5) * f * 6;
-          aCalor[i] = Math.max(aCalor[i], 1 - dist / R);
+          // el mouse le pega: suena ese dado, en el momento en que lo toca (no mientras sigue encima)
+          const cerca = 1 - dist / R;
+          if (aCalor[i] < 0.12 && cerca > 0.3 && rapidez > 0.08) { pos[i3] = rx + ox; pos[i3 + 1] = ry + oy; pos[i3 + 2] = rz + oz; sonarDado(i, cerca * (0.3 + rapidez), t); }
+          aCalor[i] = Math.max(aCalor[i], cerca);
         }
       }
     }
@@ -615,6 +625,7 @@ function cuadro(now) {
     const key = llaveCelda(Math.floor(pos[i * 3] / celda), Math.floor(pos[i * 3 + 1] / celda), Math.floor(pos[i * 3 + 2] / celda));
     let l = celdas.get(key); if (!l) { l = []; celdas.set(key, l); } l.push(i);
   }
+  golpe.lista.length = 0;
   const chocar = (i, j) => {
     const i3 = i * 3, j3 = j * 3;
     const dx = pos[j3] - pos[i3], dy = pos[j3 + 1] - pos[i3 + 1], dz = pos[j3 + 2] - pos[i3 + 2];
@@ -626,6 +637,8 @@ function cuadro(now) {
     pos[j3] += nx * solap * wj; pos[j3 + 1] += ny * solap * wj; pos[j3 + 2] += nz * solap * wj;
     const vn = (vel[j3] - vel[i3]) * nx + (vel[j3 + 1] - vel[i3 + 1]) * ny + (vel[j3 + 2] - vel[i3 + 2]) * nz;
     if (vn < 0) {
+      // solo suenan los choques de verdad que provocó el mouse (dados recién empujados), no los acomodos solos
+      if (-vn > 0.4 && Math.max(aCalor[i], aCalor[j]) > 0.08) golpe.lista.push([-vn, aCalor[i] > aCalor[j] ? j : i]);   // suena el que recibe el golpe
       const imp = -vn * 1.3;   // rebote chico
       vel[i3] -= nx * imp * wi; vel[i3 + 1] -= ny * imp * wi; vel[i3 + 2] -= nz * imp * wi;
       vel[j3] += nx * imp * wj; vel[j3 + 1] += ny * imp * wj; vel[j3 + 2] += nz * imp * wj;
@@ -738,6 +751,9 @@ function cuadro(now) {
     prof[i] = (px - camera.position.x) ** 2 + (py - camera.position.y) ** 2 + (pz - camera.position.z) ** 2;
   }
   sacudon = Math.max(0, sacudon - dt * 6);
+  // sonido de los choques: como copas de cristal (el más fuerte, y si hubo varios, otro más)
+  golpe.lista.sort((a, b) => b[0] - a[0]);
+  for (let k = 0; k < Math.min(4, golpe.lista.length); k++) { const [f, i] = golpe.lista[k]; sonarDado(i, (f - 0.35) / 1.8, t); }
   // ordenar: con transparencia, los dados de atrás se dibujan primero
   orden.sort((a, b) => prof[b] - prof[a]);
   const im = arbol.instanceMatrix.array;
